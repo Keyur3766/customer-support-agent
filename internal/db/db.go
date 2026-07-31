@@ -1,34 +1,25 @@
 package db
 
 import (
-	"context"
-	"database/sql"
-	"time"
-
+	"github.com/Keyur3766/customer-support-agent/internal/model"
 	_ "github.com/lib/pq"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
 )
 
-func New(addr string, maxOpenConns, maxIdleConns int, maxIdleTime string) (*sql.DB, error) {
-	db, err := sql.Open("postgres", addr)
+var DB *gorm.DB
 
-	if err != nil {
-		return nil, err
-	}
-	db.SetMaxOpenConns(maxOpenConns)
-
-	duration, err := time.ParseDuration(maxIdleTime)
+func New(addr string, maxOpenConns, maxIdleConns int, maxIdleTime string) (*gorm.DB, error) {
+	db, err := gorm.Open(postgres.Open(addr), &gorm.Config{})
 
 	if err != nil {
 		return nil, err
 	}
 
-	db.SetConnMaxIdleTime(duration)
-	db.SetMaxIdleConns(maxIdleConns)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	DB = db
 
-	defer cancel()
-
-	if err := db.PingContext(ctx); err != nil {
+	err = DB.AutoMigrate(&model.User{})
+	if err != nil {
 		return nil, err
 	}
 

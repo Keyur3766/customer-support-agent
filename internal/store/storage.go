@@ -2,8 +2,9 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"errors"
+
+	"gorm.io/gorm"
 )
 
 var (
@@ -18,7 +19,7 @@ type Storage struct {
 	}
 }
 
-func NewPostgresStorage(db *sql.DB) Storage {
+func NewPostgresStorage(db *gorm.DB) Storage {
 	return Storage{
 		Users: &UsersStore{db: db},
 	}

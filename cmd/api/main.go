@@ -37,7 +37,7 @@ func main() {
 	cfg := config{
 		addr: env.GetString("ADDR", ":8080"),
 		db: dbConfig{
-			addr:               env.GetString("DB_ADDR", "postgres://keyurnagar:3766@localhost/social?sslmode=disable"),
+			addr:               env.GetString("DB_ADDR", "postgres://keyurnagar:3766@localhost/customer_support_agent?sslmode=disable"),
 			maxOpenConnections: env.GetInt("DB_MAX_OPEN_CONNS", 30),
 			maxIdleConnections: env.GetInt("DB_MAX_IDLE_CONNS", 30),
 			maxIdleTime:        env.GetString("DB_MAX_IDLE_TIME", "15m"),
@@ -51,7 +51,11 @@ func main() {
 
 	db, err := db.New(cfg.db.addr, cfg.db.maxOpenConnections, cfg.db.maxIdleConnections, cfg.db.maxIdleTime)
 
-	defer db.Close()
+	// defer db.Close()
+
+	if err != nil {
+		log.Fatal("Error while connecting to DB: ", err)
+	}
 
 	log.Println("Database connection established successfully")
 
