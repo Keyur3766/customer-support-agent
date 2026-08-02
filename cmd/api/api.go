@@ -60,6 +60,8 @@ func (app *application) mount() http.Handler {
 		r.Post("/signup", app.signupHandler)
 		r.Post("/login", app.loginHandler)
 
+		r.Get("/upload", app.fileUploadHandler)
+
 		// Protected routes — require a valid bearer token.
 		r.Group(func(r chi.Router) {
 			r.Use(app.AuthTokenMiddleware)
