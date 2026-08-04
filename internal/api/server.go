@@ -1,0 +1,77 @@
+// Package api is the HTTP transport layer. Handlers here only decode requests,
+// call a service and encode the result — no business logic, no third-party
+// clients.
+package api
+
+import (
+	"log"
+	"net/http"
+	"time"
+
+	"github.com/Keyur3766/customer-support-agent/internal/config"
+	"github.com/Keyur3766/customer-support-agent/internal/service"
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+)
+
+type Server struct {
+	config     config.Config
+	auth       *service.Auth
+	documents  *service.Documents
+	embeddings *service.Embeddings
+}
+
+func NewServer(cfg config.Config, auth *service.Auth, documents *service.Documents, embeddings *service.Embeddings) *Server {
+	return &Server{
+		config:     cfg,
+		auth:       auth,
+		documents:  documents,
+		embeddings: embeddings,
+	}
+}
+
+func (s *Server) Routes() http.Handler {
+	r := chi.NewRouter()
+
+	r.Use(middleware.RequestID)
+	r.Use(middleware.ClientIPFromRemoteAddr) // pick one ClientIPFrom* based on your infra, see below
+	r.Use(middleware.Logger)
+	r.Use(middleware.Recoverer)
+
+	// Set a timeout value on the request context (ctx), that will signal
+	// through ctx.Done() that the request has timed out and further
+	// processing should be stopped.
+	r.Use(middleware.Timeout(60 * time.Second))
+
+	r.Route("/v1", func(r chi.Router) {
+		r.Get("/healthCheck", s.healthCheckHandler)
+
+		r.Post("/signup", s.signupHandler)
+		r.Post("/login", s.loginHandler)
+
+		r.Group(func(r chi.Router) {
+			// r.Use(s.AuthTokenMiddleware)
+
+			r.Get("/me", s.getCurrentUserHandler)
+
+			r.Post("/documents", s.uploadDocumentHandler)
+			r.Post("/documents/{documentID}/embeddings", s.createEmbeddingsHandler)
+		})
+	})
+
+	return r
+}
+
+func (s *Server) Run() error {
+	srv := &http.Server{
+		Addr:         s.config.Addr,
+		Handler:      s.Routes(),
+		WriteTimeout: time.Second * 30,
+		ReadTimeout:  time.Second * 10,
+		IdleTimeout:  time.Minute,
+	}
+
+	log.Printf("server has started on %s", s.config.Addr)
+
+	return srv.ListenAndServe()
+}

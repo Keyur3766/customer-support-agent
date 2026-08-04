@@ -2,74 +2,52 @@ package main
 
 import (
 	"log"
-	"time"
 
+	"github.com/Keyur3766/customer-support-agent/internal/api"
+	"github.com/Keyur3766/customer-support-agent/internal/config"
 	"github.com/Keyur3766/customer-support-agent/internal/db"
-	"github.com/Keyur3766/customer-support-agent/internal/env"
+	"github.com/Keyur3766/customer-support-agent/internal/document"
+	"github.com/Keyur3766/customer-support-agent/internal/embedding"
+	"github.com/Keyur3766/customer-support-agent/internal/service"
 	"github.com/Keyur3766/customer-support-agent/internal/store"
 	"github.com/joho/godotenv"
 )
 
+// main is wiring only: load config, build every dependency once, hand them to
+// the server.
 func main() {
-	// ctx := context.Background()
-	// client := openai.NewClient(
-	// 	option.WithAPIKey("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"), // defaults to os.LookupEnv("OPENAI_API_KEY")
-	// )
+	if err := godotenv.Load(); err != nil {
+		log.Println("no .env file loaded, falling back to the process environment")
+	}
 
-	// question := "Do you know my name, if yes provide me"
-
-	// resp, err := client.Responses.New(ctx, responses.ResponseNewParams{
-	// 	Input: responses.ResponseNewParamsInputUnion{OfString: openai.String(question)},
-	// 	Model: openai.ChatModelGPT5_2,
-	// })
-
-	// if err != nil {
-	// 	panic(err)
-	// }
-
-	// println(resp.OutputText())
-
-	err := godotenv.Load()
+	cfg, err := config.Load()
 	if err != nil {
-		log.Fatal("Error loading .env file")
+		log.Fatal("invalid configuration: ", err)
 	}
 
-	cfg := config{
-		addr: env.GetString("ADDR", ":8080"),
-		db: dbConfig{
-			addr:               env.GetString("DB_ADDR", "postgres://keyurnagar:3766@localhost/customer_support_agent?sslmode=disable"),
-			maxOpenConnections: env.GetInt("DB_MAX_OPEN_CONNS", 30),
-			maxIdleConnections: env.GetInt("DB_MAX_IDLE_CONNS", 30),
-			maxIdleTime:        env.GetString("DB_MAX_IDLE_TIME", "15m"),
-		},
-		auth: authConfig{
-			secret: env.GetString("JWT_SECRET", "change-me-in-production"),
-			exp:    time.Hour * 24 * 3, // 3 days
-			iss:    env.GetString("JWT_ISS", "customer-support-agent"),
-		},
-	}
-
-	db, err := db.New(cfg.db.addr, cfg.db.maxOpenConnections, cfg.db.maxIdleConnections, cfg.db.maxIdleTime)
-
-	// defer db.Close()
-
+	database, err := db.New(cfg.DB)
 	if err != nil {
-		log.Fatal("Error while connecting to DB: ", err)
+		log.Fatal("error while connecting to DB: ", err)
+	}
+	defer db.Close(database)
+
+	if err := db.Migrate(database); err != nil {
+		log.Fatal("error while running migrations: ", err)
 	}
 
-	log.Println("Database connection established successfully")
+	log.Println("database connection established successfully")
 
-	if err != nil {
-		log.Panic(err)
-	}
-	store := store.NewPostgresStorage(db)
+	storage := store.NewPostgresStorage(database)
 
-	app := &application{
-		config: cfg,
-		store:  store,
-	}
+	embedder := embedding.NewOpenAIEmbedder(cfg.OpenAI.APIKey, cfg.OpenAI.EmbeddingModel)
+	chunker := document.NewChunker(cfg.OpenAI.ChunkSize, cfg.OpenAI.ChunkOverlap)
+	extractor := document.NewPDFExtractor()
 
-	mux := app.mount()
+	authService := service.NewAuth(storage.Users, cfg.Auth)
+	documentsService := service.NewDocuments(extractor, storage.Documents)
+	embeddingsService := service.NewEmbeddings(chunker, embedder, storage.Documents)
 
-	log.Fatal(app.run(mux))
+	server := api.NewServer(cfg, authService, documentsService, embeddingsService)
+
+	log.Fatal(server.Run())
 }
