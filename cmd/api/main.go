@@ -31,6 +31,12 @@ func main() {
 	}
 	defer db.Close(database)
 
+	qdrantClient, err := db.NewQdrantClient(cfg.Qdrant)
+	if err != nil {
+		log.Fatal("error while connecting to Qdrant Client: ", err)
+	}
+	defer qdrantClient.Close()
+
 	if err := db.Migrate(database); err != nil {
 		log.Fatal("error while running migrations: ", err)
 	}
@@ -38,6 +44,7 @@ func main() {
 	log.Println("database connection established successfully")
 
 	storage := store.NewPostgresStorage(database)
+	vectorStorage := store.NewQdrantStorage(qdrantClient)
 
 	embedder := embedding.NewOpenAIEmbedder(cfg.OpenAI.APIKey, cfg.OpenAI.EmbeddingModel)
 	chunker := document.NewChunker(cfg.OpenAI.ChunkSize, cfg.OpenAI.ChunkOverlap)
@@ -46,8 +53,9 @@ func main() {
 	authService := service.NewAuth(storage.Users, cfg.Auth)
 	documentsService := service.NewDocuments(extractor, storage.Documents)
 	embeddingsService := service.NewEmbeddings(chunker, embedder, storage.Documents)
+	collectionsService := service.NewCollections(vectorStorage.Collections, cfg.Qdrant.VectorSize)
 
-	server := api.NewServer(cfg, authService, documentsService, embeddingsService)
+	server := api.NewServer(cfg, authService, documentsService, embeddingsService, collectionsService)
 
 	log.Fatal(server.Run())
 }

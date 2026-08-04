@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"log"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -14,6 +15,7 @@ const maxUploadSize = 20 << 20 // 20mb
 // POST /v1/documents/{documentID}/embeddings for that.
 func (s *Server) uploadDocumentHandler(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r.Context())
+	log.Println(userID)
 	if !ok {
 		s.unauthorizedResponse(w, r, "unauthorized")
 		return

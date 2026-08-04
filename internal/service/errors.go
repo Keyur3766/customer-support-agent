@@ -12,4 +12,5 @@ var (
 	ErrInvalidToken       = errors.New("invalid or expired token")
 	ErrEmptyDocument      = errors.New("no readable text found in the document")
 	ErrDocumentNotFound   = errors.New("document not found")
+	ErrCollectionExists   = errors.New("a collection with that name already exists")
 )

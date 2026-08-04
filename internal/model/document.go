@@ -12,6 +12,13 @@ type Document struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+// Collection is a vector-store collection that document chunks are written to.
+// It lives in Qdrant, not in Postgres, so it carries no GORM tags.
+type Collection struct {
+	Name       string `json:"name"`
+	VectorSize uint64 `json:"vector_size"`
+}
+
 // Chunk is one window of a document's text plus its embedding vector. Not
 // persisted yet — vectors belong in Qdrant, which is not wired up.
 type Chunk struct {

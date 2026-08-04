@@ -15,6 +15,7 @@ type Config struct {
 	DB     DB
 	Auth   Auth
 	OpenAI OpenAI
+	Qdrant Qdrant
 }
 
 type DB struct {
@@ -37,6 +38,16 @@ type OpenAI struct {
 	ChunkOverlap   int
 }
 
+type Qdrant struct {
+	APIKey   string
+	EndPoint string
+	Port     int
+	UseTLS   bool
+	// VectorSize must match the dimension of OpenAI.EmbeddingModel, otherwise
+	// Qdrant rejects every vector written to a collection created here.
+	VectorSize uint64
+}
+
 func Load() (Config, error) {
 	cfg := Config{
 		Addr: env.GetString("ADDR", ":8080"),
@@ -57,6 +68,13 @@ func Load() (Config, error) {
 			ChunkSize:      env.GetInt("CHUNK_SIZE", 200),
 			ChunkOverlap:   env.GetInt("CHUNK_OVERLAP", 50),
 		},
+		Qdrant: Qdrant{
+			APIKey:     env.GetString("QDRANT_API_KEY", ""),
+			EndPoint:   env.GetString("QDRANT_ENDPOINT", "localhost"),
+			Port:       env.GetInt("QDRANT_PORT", 6334),
+			UseTLS:     env.GetBool("QDRANT_USE_TLS", true),
+			VectorSize: uint64(env.GetInt("QDRANT_VECTOR_SIZE", 1536)),
+		},
 	}
 
 	return cfg, cfg.validate()
@@ -74,6 +92,12 @@ func (c Config) validate() error {
 	}
 	if c.OpenAI.ChunkOverlap < 0 || c.OpenAI.ChunkOverlap >= c.OpenAI.ChunkSize {
 		return errors.New("CHUNK_OVERLAP must be between 0 and CHUNK_SIZE")
+	}
+	if c.Qdrant.EndPoint == "" {
+		return errors.New("QDRANT_ENDPOINT is not set")
+	}
+	if c.Qdrant.VectorSize == 0 {
+		return errors.New("QDRANT_VECTOR_SIZE must be greater than 0")
 	}
 
 	return nil

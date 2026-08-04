@@ -15,18 +15,20 @@ import (
 )
 
 type Server struct {
-	config     config.Config
-	auth       *service.Auth
-	documents  *service.Documents
-	embeddings *service.Embeddings
+	config      config.Config
+	auth        *service.Auth
+	documents   *service.Documents
+	embeddings  *service.Embeddings
+	collections *service.Collections
 }
 
-func NewServer(cfg config.Config, auth *service.Auth, documents *service.Documents, embeddings *service.Embeddings) *Server {
+func NewServer(cfg config.Config, auth *service.Auth, documents *service.Documents, embeddings *service.Embeddings, collections *service.Collections) *Server {
 	return &Server{
-		config:     cfg,
-		auth:       auth,
-		documents:  documents,
-		embeddings: embeddings,
+		config:      cfg,
+		auth:        auth,
+		documents:   documents,
+		embeddings:  embeddings,
+		collections: collections,
 	}
 }
 
@@ -48,12 +50,12 @@ func (s *Server) Routes() http.Handler {
 
 		r.Post("/signup", s.signupHandler)
 		r.Post("/login", s.loginHandler)
-
 		r.Group(func(r chi.Router) {
-			// r.Use(s.AuthTokenMiddleware)
+			r.Use(s.AuthTokenMiddleware)
 
 			r.Get("/me", s.getCurrentUserHandler)
 
+			r.Post("/collections", s.createCollectionHandler)
 			r.Post("/documents", s.uploadDocumentHandler)
 			r.Post("/documents/{documentID}/embeddings", s.createEmbeddingsHandler)
 		})
