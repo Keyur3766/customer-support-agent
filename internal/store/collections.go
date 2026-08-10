@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 
+	"github.com/Keyur3766/customer-support-agent/internal/model"
 	"github.com/qdrant/go-client/qdrant"
 )
 
@@ -38,4 +39,39 @@ func (s *CollectionsStore) CreateCollection(ctx context.Context, collectionName 
 	}
 
 	return nil
+}
+
+func (s *CollectionsStore) InsertVector(ctx context.Context, collectionName string, chunks []model.Chunk) error {
+	points := make([]*qdrant.PointStruct, len(chunks))
+
+	for i, chunk := range chunks {
+
+		embedding := make([]float32, len(chunk.Embedding))
+		for j, value := range chunk.Embedding {
+			embedding[j] = float32(value)
+		}
+		points[i] = &qdrant.PointStruct{
+			Id: qdrant.NewIDUUID(chunk.ID),
+
+			Vectors: qdrant.NewVectorsDense(embedding),
+
+			Payload: qdrant.NewValueMap(map[string]any{
+				"document_id": chunk.DocumentID,
+				"chunk_index": chunk.Index,
+				"content":     chunk.Content,
+			}),
+		}
+	}
+
+	_, err := s.client.Upsert(ctx, &qdrant.UpsertPoints{
+		CollectionName: collectionName,
+		Points:         points,
+	})
+
+	if err != nil {
+		return fmt.Errorf("Error while upserting the data to %q: %w", collectionName, err)
+	}
+
+	return nil
+
 }

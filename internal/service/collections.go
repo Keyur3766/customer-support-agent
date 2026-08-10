@@ -47,3 +47,7 @@ func (s *Collections) CreateCollection(ctx context.Context, name string) (*model
 
 	return &model.Collection{Name: name, VectorSize: s.vectorSize}, nil
 }
+
+func (s *Collections) InsertVector(ctx context.Context, collectionName string, chunks []model.Chunk) error {
+	return s.collections.InsertVector(ctx, collectionName, chunks)
+}
