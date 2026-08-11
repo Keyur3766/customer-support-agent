@@ -20,15 +20,17 @@ type Server struct {
 	documents   *service.Documents
 	embeddings  *service.Embeddings
 	collections *service.Collections
+	questions   *service.QuestionContext
 }
 
-func NewServer(cfg config.Config, auth *service.Auth, documents *service.Documents, embeddings *service.Embeddings, collections *service.Collections) *Server {
+func NewServer(cfg config.Config, auth *service.Auth, documents *service.Documents, embeddings *service.Embeddings, collections *service.Collections, question *service.QuestionContext) *Server {
 	return &Server{
 		config:      cfg,
 		auth:        auth,
 		documents:   documents,
 		embeddings:  embeddings,
 		collections: collections,
+		questions:   question,
 	}
 }
 
@@ -58,6 +60,7 @@ func (s *Server) Routes() http.Handler {
 			r.Post("/collections", s.createCollectionHandler)
 			r.Post("/documents", s.uploadDocumentHandler)
 			r.Post("/documents/{documentID}/embeddings", s.createEmbeddingsHandler)
+			r.Post("/ask", s.askQuestionHandler)
 		})
 	})
 

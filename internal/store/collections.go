@@ -75,3 +75,23 @@ func (s *CollectionsStore) InsertVector(ctx context.Context, collectionName stri
 	return nil
 
 }
+
+func (s *CollectionsStore) PerformSemanticSearch(ctx context.Context, collectionName string, question []float64) ([]*qdrant.ScoredPoint, error) {
+	embedding := make([]float32, len(question))
+	for j, value := range question {
+		embedding[j] = float32(value)
+	}
+
+	scorePoints, err := s.client.Query(ctx, &qdrant.QueryPoints{
+		CollectionName: collectionName,
+		Query:          qdrant.NewQueryDense(embedding),
+		Limit:          qdrant.PtrOf(uint64(2)),
+		WithPayload:    qdrant.NewWithPayload(true),
+	})
+
+	if err != nil {
+		return nil, err
+	}
+
+	return scorePoints, nil
+}

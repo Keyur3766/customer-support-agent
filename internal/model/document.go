@@ -28,3 +28,8 @@ type Chunk struct {
 	Content    string    `json:"content"`
 	Embedding  []float64 `json:"embedding"`
 }
+
+type LLMAnswer struct {
+	Answer string `json:"answer"`
+	Source string `json:"source"`
+}

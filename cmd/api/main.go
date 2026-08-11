@@ -54,8 +54,9 @@ func main() {
 	documentsService := service.NewDocuments(extractor, storage.Documents)
 	embeddingsService := service.NewEmbeddings(chunker, embedder, storage.Documents)
 	collectionsService := service.NewCollections(vectorStorage.Collections, cfg.Qdrant.VectorSize)
+	questionService := service.NewQuestionContext(embedder, vectorStorage.Collections)
 
-	server := api.NewServer(cfg, authService, documentsService, embeddingsService, collectionsService)
+	server := api.NewServer(cfg, authService, documentsService, embeddingsService, collectionsService, questionService)
 
 	log.Fatal(server.Run())
 }

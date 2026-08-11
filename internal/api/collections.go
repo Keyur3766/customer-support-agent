@@ -6,6 +6,10 @@ type createCollectionPayload struct {
 	Name string `json:"name"`
 }
 
+type askQuestionPayload struct {
+	Question string `json:"question"`
+}
+
 // createCollectionHandler handles POST /v1/collections — creates the vector
 // store collection that document embeddings are written to. The vector size is
 // server-side configuration, so the client only names the collection.
