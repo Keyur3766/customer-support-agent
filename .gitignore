@@ -1,3 +1,13 @@
 .env
 bin/
 tmp/
+
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary outputs
+*.test
