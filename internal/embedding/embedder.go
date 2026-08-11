@@ -8,4 +8,5 @@ import "context"
 type Embedder interface {
 	Embed(ctx context.Context, text string) ([]float64, error)
 	EmbedBatch(ctx context.Context, texts []string) ([][]float64, error)
+	LLMAnswerQuestion(ctx context.Context, question string, relevantChunks string) (string, error)
 }

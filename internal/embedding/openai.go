@@ -8,6 +8,7 @@ import (
 
 	"github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/option"
+	"github.com/openai/openai-go/v3/responses"
 )
 
 // OpenAIEmbedder builds its client on the first embed call, not at startup, so
@@ -64,6 +65,45 @@ func (e *OpenAIEmbedder) EmbedBatch(ctx context.Context, texts []string) ([][]fl
 	}
 
 	return vectors, nil
+}
+
+func (e *OpenAIEmbedder) LLMAnswerQuestion(ctx context.Context, question string, relevantChunks string) (string, error) {
+	prompt := fmt.Sprintf(`
+		You are a helpful assistant that answers questions based on the
+		provided context.
+
+		Instructions:
+		- Answer using only the provided context.
+		- Do not make up information.
+		- If the context does not contain enough information to answer
+		the question, say:
+		"I don't have enough information in the provided documents to answer this question."
+		- Keep the answer clear and concise.
+
+		Context:
+		%s
+
+		Question:
+		%s
+
+		Answer:
+		`, relevantChunks, question)
+
+	response, err := e.client.Responses.New(
+		context.Background(),
+		responses.ResponseNewParams{
+			Model: "gpt-5.4-mini",
+			Input: responses.ResponseNewParamsInputUnion{
+				OfString: openai.String(prompt),
+			},
+		},
+	)
+
+	if err != nil {
+		return "", err
+	}
+
+	return response.OutputText(), nil
 }
 
 func (e *OpenAIEmbedder) newClient() *openai.Client {
