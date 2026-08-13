@@ -11,3 +11,6 @@ tmp/
 
 # Test binary outputs
 *.test
+
+
+docs/

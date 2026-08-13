@@ -12,6 +12,7 @@ import (
 	"github.com/Keyur3766/customer-support-agent/internal/model"
 	"github.com/Keyur3766/customer-support-agent/internal/store"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -55,6 +56,28 @@ func (s *Auth) Signup(ctx context.Context, in SignupInput) (*model.User, error) 
 	}
 
 	return user, nil
+}
+
+// Guest creates a throwaway anonymous user and returns a signed JWT for it, so
+// a visitor can use the product without registering. Guests own their uploads
+// like any other user — there's just no credential to log back in with.
+func (s *Auth) Guest(ctx context.Context) (string, error) {
+	user := &model.User{
+		Name:  "Guest",
+		Email: fmt.Sprintf("guest-%s@guest.local", uuid.NewString()),
+	}
+
+	hash, err := bcrypt.GenerateFromPassword([]byte(uuid.NewString()), bcrypt.DefaultCost)
+	if err != nil {
+		return "", fmt.Errorf("hash guest password: %w", err)
+	}
+	user.PasswordHash = string(hash)
+
+	if err := s.users.Create(ctx, user); err != nil {
+		return "", err
+	}
+
+	return s.GenerateToken(user)
 }
 
 // Login verifies the credentials and returns a signed JWT. A missing user and a

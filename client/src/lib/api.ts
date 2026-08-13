@@ -1,0 +1,74 @@
+// Thin wrapper around fetch for the /v1 API. Every response body is wrapped
+// in `{ "data": ... }` on success or `{ "error": "..." }` on failure — see
+// server/internal/api/json.go.
+
+export class ApiError extends Error {
+  status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+const TOKEN_KEY = 'csa_token'
+const IS_GUEST_KEY = 'csa_is_guest'
+
+export function getToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY)
+}
+
+export function setToken(token: string) {
+  localStorage.setItem(TOKEN_KEY, token)
+}
+
+export function clearToken() {
+  localStorage.removeItem(TOKEN_KEY)
+}
+
+export function getIsGuest(): boolean {
+  return localStorage.getItem(IS_GUEST_KEY) === 'true'
+}
+
+export function setIsGuest(isGuest: boolean) {
+  localStorage.setItem(IS_GUEST_KEY, String(isGuest))
+}
+
+async function unwrap<T>(res: Response): Promise<T> {
+  const body = await res.json().catch(() => null)
+
+  if (!res.ok) {
+    const message = body?.error ?? `request failed with status ${res.status}`
+    throw new ApiError(res.status, message)
+  }
+
+  return body?.data as T
+}
+
+function authHeaders(): Record<string, string> {
+  const token = getToken()
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
+export async function apiPost<T>(path: string, payload: unknown): Promise<T> {
+  const res = await fetch(`/v1${path}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders(),
+    },
+    body: JSON.stringify(payload),
+  })
+
+  return unwrap<T>(res)
+}
+
+export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
+  const res = await fetch(`/v1${path}`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: form,
+  })
+
+  return unwrap<T>(res)
+}

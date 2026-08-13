@@ -41,6 +41,21 @@ func (s *Server) signupHandler(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// guestHandler handles POST /v1/guest — creates a throwaway anonymous user
+// and returns a signed JWT, letting a visitor use the product without
+// registering.
+func (s *Server) guestHandler(w http.ResponseWriter, r *http.Request) {
+	token, err := s.auth.Guest(r.Context())
+	if err != nil {
+		s.handleServiceError(w, r, err)
+		return
+	}
+
+	if err := jsonResponse(w, http.StatusOK, map[string]string{"token": token}); err != nil {
+		s.internalServerError(w, r, err)
+	}
+}
+
 // loginHandler handles POST /v1/login — verifies credentials and returns a
 // signed JWT on success.
 func (s *Server) loginHandler(w http.ResponseWriter, r *http.Request) {

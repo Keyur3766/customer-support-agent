@@ -52,6 +52,7 @@ func (s *Server) Routes() http.Handler {
 
 		r.Post("/signup", s.signupHandler)
 		r.Post("/login", s.loginHandler)
+		r.Post("/guest", s.guestHandler)
 		r.Group(func(r chi.Router) {
 			r.Use(s.AuthTokenMiddleware)
 
