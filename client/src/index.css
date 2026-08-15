@@ -327,6 +327,20 @@ button {
   padding: 8px 10px;
   border-radius: 8px;
   background: var(--bg);
+  border: 1px solid transparent;
+}
+
+.doc-item[data-status='ready'] {
+  cursor: pointer;
+}
+
+.doc-item[data-status='ready']:hover {
+  border-color: var(--accent);
+}
+
+.doc-item--selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg));
 }
 
 .doc-name {

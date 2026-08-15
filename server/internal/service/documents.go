@@ -2,7 +2,10 @@ package service
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
+	"path/filepath"
 	"strings"
 
 	"github.com/Keyur3766/customer-support-agent/internal/document"
@@ -11,20 +14,31 @@ import (
 	"github.com/google/uuid"
 )
 
+// extractorRegistry is the subset of document.ExtractorRegistry that
+// Documents depends on, so tests can fake it without a real registry.
+type extractorRegistry interface {
+	Extract(ext string, r io.ReaderAt, size int64) (string, error)
+}
+
 // Documents handles upload and retrieval only. It has no embedder and no
 // chunker — nothing here ever calls OpenAI.
 type Documents struct {
-	extractor document.Extractor
+	extractor extractorRegistry
 	docs      store.Documents
 }
 
-func NewDocuments(extractor document.Extractor, docs store.Documents) *Documents {
+func NewDocuments(extractor extractorRegistry, docs store.Documents) *Documents {
 	return &Documents{extractor: extractor, docs: docs}
 }
 
 func (s *Documents) Upload(ctx context.Context, userID int64, filename string, r io.ReaderAt, size int64) (*model.Document, error) {
-	content, err := s.extractor.Extract(r, size)
+	ext := filepath.Ext(filename)
+
+	content, err := s.extractor.Extract(ext, r, size)
 	if err != nil {
+		if errors.Is(err, document.ErrUnsupportedFileType) {
+			return nil, fmt.Errorf("%w: %s files are not supported", ErrValidation, ext)
+		}
 		return nil, err
 	}
 
@@ -53,4 +67,12 @@ func (s *Documents) Get(ctx context.Context, userID int64, documentID string) (*
 	}
 
 	return doc, nil
+}
+
+func (s *Documents) ListByUser(ctx context.Context, userID int64) ([]model.Document, error) {
+	docs, err := s.docs.ListByUserID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return docs, nil
 }

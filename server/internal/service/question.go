@@ -8,57 +8,77 @@ import (
 	"github.com/Keyur3766/customer-support-agent/internal/embedding"
 	"github.com/Keyur3766/customer-support-agent/internal/model"
 	"github.com/Keyur3766/customer-support-agent/internal/store"
+	"github.com/google/uuid"
 )
 
 type QuestionContext struct {
 	embedder    embedding.Embedder
 	collections store.Collections
-	// openai      embedding.OpenAIEmbedder
+	documents   store.Documents
+	messages    store.Messages
 }
 
-func NewQuestionContext(embedder embedding.Embedder, collection store.Collections) *QuestionContext {
-	return &QuestionContext{embedder: embedder, collections: collection}
+func NewQuestionContext(embedder embedding.Embedder, collections store.Collections, documents store.Documents, messages store.Messages) *QuestionContext {
+	return &QuestionContext{embedder: embedder, collections: collections, documents: documents, messages: messages}
 }
 
-func (s *QuestionContext) AskQuestion(ctx context.Context, collectionName string, question string) (*model.LLMAnswer, error) {
-	// create embedding for a question
-	relevantChunks := ""
+// AskQuestion answers a question against a single document's chunks and
+// records both the question and the answer as messages in that document's
+// conversation history.
+func (s *QuestionContext) AskQuestion(ctx context.Context, collectionName string, userID int64, documentID string, question string) (*model.LLMAnswer, error) {
 	question = strings.TrimSpace(question)
-
 	if question == "" {
-		return nil, fmt.Errorf("%w: a collection name is required", ErrValidation)
+		return nil, fmt.Errorf("%w: a question is required", ErrValidation)
+	}
+
+	doc, err := s.documents.GetByID(ctx, documentID, userID)
+	if err != nil {
+		return nil, mapDocumentError(err)
 	}
 
 	questionVector, err := s.embedder.Embed(ctx, question)
-
 	if err != nil {
 		return nil, err
 	}
 
-	// Search in Qdrant to retrieve sementic content
-	topScorePoints, err := s.collections.PerformSemanticSearch(ctx, collectionName, questionVector)
-
+	// Search in Qdrant, scoped to this document's chunks only.
+	topScorePoints, err := s.collections.PerformSemanticSearch(ctx, collectionName, questionVector, doc.ID)
 	if err != nil {
 		return nil, err
 	}
 
 	// merge top score context
+	relevantChunks := ""
 	for _, score := range topScorePoints {
-		text := score.Payload["content"].GetStringValue()
-		relevantChunks += text + "\n\n"
+		relevantChunks += score.Payload["content"].GetStringValue() + "\n\n"
 	}
 
 	// Make OpenAI call
 	answer, err := s.embedder.LLMAnswerQuestion(ctx, question, relevantChunks)
-
 	if err != nil {
 		return nil, err
 	}
 
-	response := &model.LLMAnswer{
-		Answer: answer,
-		Source: relevantChunks,
+	if err := s.messages.Create(ctx, &model.Message{
+		ID:         uuid.NewString(),
+		DocumentID: doc.ID,
+		UserID:     userID,
+		Role:       model.RoleUser,
+		Content:    question,
+	}); err != nil {
+		return nil, err
 	}
 
-	return response, nil
+	if err := s.messages.Create(ctx, &model.Message{
+		ID:         uuid.NewString(),
+		DocumentID: doc.ID,
+		UserID:     userID,
+		Role:       model.RoleAssistant,
+		Content:    answer,
+		Source:     relevantChunks,
+	}); err != nil {
+		return nil, err
+	}
+
+	return &model.LLMAnswer{Answer: answer, Source: relevantChunks}, nil
 }

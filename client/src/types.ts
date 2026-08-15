@@ -28,6 +28,16 @@ export interface LLMAnswer {
   source: string
 }
 
+export interface Message {
+  id: string
+  document_id: string
+  user_id: number
+  role: 'user' | 'assistant'
+  content: string
+  source?: string
+  created_at: string
+}
+
 export interface ChatMessage {
   id: string
   role: 'user' | 'assistant'

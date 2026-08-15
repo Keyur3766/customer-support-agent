@@ -14,6 +14,11 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 )
 
+// defaultCollectionName is the single Qdrant collection every document's
+// chunks are written to and searched from — chunks are scoped to a document
+// via the document_id field on each point's payload, not by collection.
+const defaultCollectionName = "Documents"
+
 type Server struct {
 	config      config.Config
 	auth        *service.Auth
@@ -21,9 +26,10 @@ type Server struct {
 	embeddings  *service.Embeddings
 	collections *service.Collections
 	questions   *service.QuestionContext
+	messages    *service.Messages
 }
 
-func NewServer(cfg config.Config, auth *service.Auth, documents *service.Documents, embeddings *service.Embeddings, collections *service.Collections, question *service.QuestionContext) *Server {
+func NewServer(cfg config.Config, auth *service.Auth, documents *service.Documents, embeddings *service.Embeddings, collections *service.Collections, question *service.QuestionContext, messages *service.Messages) *Server {
 	return &Server{
 		config:      cfg,
 		auth:        auth,
@@ -31,6 +37,7 @@ func NewServer(cfg config.Config, auth *service.Auth, documents *service.Documen
 		embeddings:  embeddings,
 		collections: collections,
 		questions:   question,
+		messages:    messages,
 	}
 }
 
@@ -59,9 +66,17 @@ func (s *Server) Routes() http.Handler {
 			r.Get("/me", s.getCurrentUserHandler)
 
 			r.Post("/collections", s.createCollectionHandler)
-			r.Post("/documents", s.uploadDocumentHandler)
-			r.Post("/documents/{documentID}/embeddings", s.createEmbeddingsHandler)
-			r.Post("/ask", s.askQuestionHandler)
+
+			r.Route("/documents", func(r chi.Router) {
+				r.Post("/", s.uploadDocumentHandler)
+				r.Get("/", s.listDocumentsHandler)
+
+				r.Route("/{documentID}", func(r chi.Router) {
+					r.Post("/embeddings", s.createEmbeddingsHandler)
+					r.Post("/ask", s.askQuestionHandler)
+					r.Get("/messages", s.listMessagesHandler)
+				})
+			})
 		})
 	})
 

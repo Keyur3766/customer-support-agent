@@ -48,15 +48,16 @@ func main() {
 
 	embedder := embedding.NewOpenAIEmbedder(cfg.OpenAI.APIKey, cfg.OpenAI.EmbeddingModel)
 	chunker := document.NewChunker(cfg.OpenAI.ChunkSize, cfg.OpenAI.ChunkOverlap)
-	extractor := document.NewPDFExtractor()
+	extractor := document.NewExtractorRegistry()
 
 	authService := service.NewAuth(storage.Users, cfg.Auth)
 	documentsService := service.NewDocuments(extractor, storage.Documents)
 	embeddingsService := service.NewEmbeddings(chunker, embedder, storage.Documents)
 	collectionsService := service.NewCollections(vectorStorage.Collections, cfg.Qdrant.VectorSize)
-	questionService := service.NewQuestionContext(embedder, vectorStorage.Collections)
+	questionService := service.NewQuestionContext(embedder, vectorStorage.Collections, storage.Documents, storage.Messages)
+	messagesService := service.NewMessages(storage.Documents, storage.Messages)
 
-	server := api.NewServer(cfg, authService, documentsService, embeddingsService, collectionsService, questionService)
+	server := api.NewServer(cfg, authService, documentsService, embeddingsService, collectionsService, questionService, messagesService)
 
 	log.Fatal(server.Run())
 }

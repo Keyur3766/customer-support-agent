@@ -32,14 +32,13 @@ export function ChatWindow({ messages, onSend, disabled, disabledHint, pending }
         {messages.length === 0 && (
           <div className="chat-empty">
             <h2>Ask anything about your documents</h2>
-            <p>{disabled ? disabledHint : 'Upload a PDF, then ask a question about it.'}</p>
+            <p>{disabled ? disabledHint : 'Upload a document, then ask a question about it.'}</p>
           </div>
         )}
 
         {messages.map((m) => (
           <div key={m.id} className={`bubble bubble--${m.role}`}>
             <p>{m.content}</p>
-            {m.source && <p className="bubble-source">Source: {m.source}</p>}
           </div>
         ))}
 

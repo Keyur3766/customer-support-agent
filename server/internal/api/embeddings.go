@@ -29,7 +29,7 @@ func (s *Server) createEmbeddingsHandler(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	s.collections.InsertVector(r.Context(), "keyurTest", chunks)
+	s.collections.InsertVector(r.Context(), defaultCollectionName, chunks)
 
 	if err := jsonResponse(w, http.StatusCreated, chunks); err != nil {
 		s.internalServerError(w, r, err)

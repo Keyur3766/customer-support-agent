@@ -22,16 +22,24 @@ type Users interface {
 type Documents interface {
 	Create(ctx context.Context, doc *model.Document) error
 	GetByID(ctx context.Context, id string, userID int64) (*model.Document, error)
+	ListByUserID(ctx context.Context, userID int64) ([]model.Document, error)
+}
+
+type Messages interface {
+	Create(ctx context.Context, msg *model.Message) error
+	ListByDocument(ctx context.Context, documentID string) ([]model.Message, error)
 }
 
 type Storage struct {
 	Users     Users
 	Documents Documents
+	Messages  Messages
 }
 
 func NewPostgresStorage(db *gorm.DB) Storage {
 	return Storage{
 		Users:     &UsersStore{db: db},
 		Documents: &DocumentsStore{db: db},
+		Messages:  &MessagesStore{db: db},
 	}
 }

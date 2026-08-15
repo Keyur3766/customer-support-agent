@@ -50,6 +50,14 @@ function authHeaders(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
+export async function apiGet<T>(path: string): Promise<T> {
+  const res = await fetch(`/v1${path}`, {
+    headers: authHeaders(),
+  })
+
+  return unwrap<T>(res)
+}
+
 export async function apiPost<T>(path: string, payload: unknown): Promise<T> {
   const res = await fetch(`/v1${path}`, {
     method: 'POST',

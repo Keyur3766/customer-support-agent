@@ -4,8 +4,6 @@ import (
 	"errors"
 	"log"
 	"net/http"
-	"path/filepath"
-	"strings"
 )
 
 const maxUploadSize = 20 << 20 // 20mb
@@ -35,11 +33,6 @@ func (s *Server) uploadDocumentHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
-	if !strings.EqualFold(filepath.Ext(header.Filename), ".pdf") {
-		s.badRequestResponse(w, r, errors.New("only pdf files are supported"))
-		return
-	}
-
 	doc, err := s.documents.Upload(r.Context(), userID, header.Filename, file, header.Size)
 	if err != nil {
 		s.handleServiceError(w, r, err)
@@ -47,6 +40,27 @@ func (s *Server) uploadDocumentHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := jsonResponse(w, http.StatusCreated, doc); err != nil {
+		s.internalServerError(w, r, err)
+	}
+}
+
+// listDocumentsHandler handles GET /v1/documents — returns every document the
+// caller has uploaded, most recent first.
+func (s *Server) listDocumentsHandler(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(r.Context())
+
+	if !ok {
+		s.unauthorizedResponse(w, r, "unauthorized")
+		return
+	}
+
+	docs, err := s.documents.ListByUser(r.Context(), userID)
+	if err != nil {
+		s.handleServiceError(w, r, err)
+		return
+	}
+
+	if err := jsonResponse(w, http.StatusOK, docs); err != nil {
 		s.internalServerError(w, r, err)
 	}
 }

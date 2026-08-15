@@ -29,7 +29,7 @@ func New(cfg config.DB) (*gorm.DB, error) {
 }
 
 func Migrate(db *gorm.DB) error {
-	return db.AutoMigrate(&model.User{}, &model.Document{})
+	return db.AutoMigrate(&model.User{}, &model.Document{}, &model.Message{})
 }
 
 func Close(db *gorm.DB) error {

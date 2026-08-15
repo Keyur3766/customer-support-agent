@@ -68,33 +68,25 @@ func (e *OpenAIEmbedder) EmbedBatch(ctx context.Context, texts []string) ([][]fl
 }
 
 func (e *OpenAIEmbedder) LLMAnswerQuestion(ctx context.Context, question string, relevantChunks string) (string, error) {
-	prompt := fmt.Sprintf(`
-		You are a helpful assistant that answers questions based on the
-		provided context.
+	const instructions = `You are a knowledgeable assistant answering questions about documents a user has uploaded.
 
-		Instructions:
-		- Answer using only the provided context.
-		- Do not make up information.
-		- If the context does not contain enough information to answer
-		the question, say:
-		"I don't have enough information in the provided documents to answer this question."
-		- Keep the answer clear and concise.
+Ground every answer in the provided context, but reason over it like someone who actually understood the material — don't just parrot it back:
+- Combine information scattered across multiple context chunks.
+- Draw straightforward conclusions, comparisons, summaries, or calculations that logically follow from the context, even if they aren't spelled out word-for-word.
+- If the context only partially answers the question, answer what you can and say what's missing.
+- Only respond with "I don't have enough information in the provided documents to answer this question." when the context has nothing relevant to the question at all.
+- Never invent facts, numbers, or names that aren't supported by the context.
+- Be direct and concise. Skip preambles like "Based on the context provided".`
 
-		Context:
-		%s
-
-		Question:
-		%s
-
-		Answer:
-		`, relevantChunks, question)
+	input := fmt.Sprintf("Context:\n%s\n\nQuestion:\n%s", relevantChunks, question)
 
 	response, err := e.client.Responses.New(
-		context.Background(),
+		ctx,
 		responses.ResponseNewParams{
-			Model: "gpt-5.4-mini",
+			Model:        "gpt-5.4-mini",
+			Instructions: openai.String(instructions),
 			Input: responses.ResponseNewParamsInputUnion{
-				OfString: openai.String(prompt),
+				OfString: openai.String(input),
 			},
 		},
 	)

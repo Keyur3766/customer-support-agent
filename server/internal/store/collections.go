@@ -38,6 +38,17 @@ func (s *CollectionsStore) CreateCollection(ctx context.Context, collectionName 
 		return fmt.Errorf("create collection %q: %w", collectionName, err)
 	}
 
+	// Filtering search results by document_id (see PerformSemanticSearch)
+	// requires a payload index on that field.
+	_, err = s.client.CreateFieldIndex(ctx, &qdrant.CreateFieldIndexCollection{
+		CollectionName: collectionName,
+		FieldName:      "document_id",
+		FieldType:      qdrant.FieldType_FieldTypeKeyword.Enum(),
+	})
+	if err != nil {
+		return fmt.Errorf("index document_id on collection %q: %w", collectionName, err)
+	}
+
 	return nil
 }
 
@@ -76,7 +87,10 @@ func (s *CollectionsStore) InsertVector(ctx context.Context, collectionName stri
 
 }
 
-func (s *CollectionsStore) PerformSemanticSearch(ctx context.Context, collectionName string, question []float64) ([]*qdrant.ScoredPoint, error) {
+// PerformSemanticSearch returns the chunks most relevant to question, scoped
+// to documentID via a payload filter so chunks from other documents in the
+// same collection are never returned.
+func (s *CollectionsStore) PerformSemanticSearch(ctx context.Context, collectionName string, question []float64, documentID string) ([]*qdrant.ScoredPoint, error) {
 	embedding := make([]float32, len(question))
 	for j, value := range question {
 		embedding[j] = float32(value)
@@ -85,8 +99,11 @@ func (s *CollectionsStore) PerformSemanticSearch(ctx context.Context, collection
 	scorePoints, err := s.client.Query(ctx, &qdrant.QueryPoints{
 		CollectionName: collectionName,
 		Query:          qdrant.NewQueryDense(embedding),
-		Limit:          qdrant.PtrOf(uint64(2)),
-		WithPayload:    qdrant.NewWithPayload(true),
+		Filter: &qdrant.Filter{
+			Must: []*qdrant.Condition{qdrant.NewMatch("document_id", documentID)},
+		},
+		Limit:       qdrant.PtrOf(uint64(2)),
+		WithPayload: qdrant.NewWithPayload(true),
 	})
 
 	if err != nil {
