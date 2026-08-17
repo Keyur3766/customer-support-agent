@@ -157,7 +157,7 @@ func Load() (Config, error) {
 		},
 		CORS: CORS{
 			AllowedOrigins: env.GetStringSlice("CORS_ALLOWED_ORIGINS", []string{
-				"https://customer-support-agent-six-omega.vercel.app/",
+				"https://customer-support-agent-six-omega.vercel.app",
 				"http://localhost:5173",
 			}),
 		},
