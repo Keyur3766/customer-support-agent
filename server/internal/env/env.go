@@ -3,6 +3,7 @@ package env
 import (
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -59,6 +60,25 @@ func GetBool(key string, fallback bool) bool {
 	}
 
 	return valAsBool
+}
+
+// GetStringSlice reads a comma-separated env value, trimming whitespace
+// around each element and dropping empty ones.
+func GetStringSlice(key string, fallback []string) []string {
+	val, ok := os.LookupEnv(key)
+	if !ok {
+		return fallback
+	}
+
+	parts := strings.Split(val, ",")
+	result := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if p = strings.TrimSpace(p); p != "" {
+			result = append(result, p)
+		}
+	}
+
+	return result
 }
 
 func GetDuration(key string, fallback time.Duration) time.Duration {

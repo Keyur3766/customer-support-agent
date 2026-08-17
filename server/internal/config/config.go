@@ -18,6 +18,12 @@ type Config struct {
 	Qdrant    Qdrant
 	RateLimit RateLimit
 	Budget    Budget
+	CORS      CORS
+}
+
+// CORS controls which browser origins may call this API cross-origin.
+type CORS struct {
+	AllowedOrigins []string
 }
 
 type DB struct {
@@ -149,6 +155,12 @@ func Load() (Config, error) {
 				LLMOutputPerMTokUSD: env.GetFloat("PRICING_LLM_OUTPUT_PER_MTOK_USD", 4.50),
 			},
 		},
+		CORS: CORS{
+			AllowedOrigins: env.GetStringSlice("CORS_ALLOWED_ORIGINS", []string{
+				"https://customer-support-agent-td57.onrender.com",
+				"http://localhost:5173",
+			}),
+		},
 	}
 
 	return cfg, cfg.validate()
@@ -202,6 +214,9 @@ func (c Config) validate() error {
 	}
 	if c.Budget.Pricing.EmbeddingPerMTokUSD < 0 || c.Budget.Pricing.LLMInputPerMTokUSD < 0 || c.Budget.Pricing.LLMOutputPerMTokUSD < 0 {
 		return errors.New("PRICING_* values must not be negative")
+	}
+	if len(c.CORS.AllowedOrigins) == 0 {
+		return errors.New("CORS_ALLOWED_ORIGINS must not be empty")
 	}
 
 	return nil
