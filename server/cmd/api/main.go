@@ -46,15 +46,21 @@ func main() {
 	storage := store.NewPostgresStorage(database)
 	vectorStorage := store.NewQdrantStorage(qdrantClient)
 
-	embedder := embedding.NewOpenAIEmbedder(cfg.OpenAI.APIKey, cfg.OpenAI.EmbeddingModel)
+	spendBudget := embedding.NewSpendBudget(cfg.Budget.CreditCeilingUSD)
+	pricing := embedding.Pricing{
+		EmbeddingPerMTokUSD: cfg.Budget.Pricing.EmbeddingPerMTokUSD,
+		LLMInputPerMTokUSD:  cfg.Budget.Pricing.LLMInputPerMTokUSD,
+		LLMOutputPerMTokUSD: cfg.Budget.Pricing.LLMOutputPerMTokUSD,
+	}
+	embedder := embedding.NewOpenAIEmbedder(cfg.OpenAI.APIKey, cfg.OpenAI.EmbeddingModel, pricing, spendBudget, cfg.Budget.MaxOutputTokens)
 	chunker := document.NewChunker(cfg.OpenAI.ChunkSize, cfg.OpenAI.ChunkOverlap)
 	extractor := document.NewExtractorRegistry()
 
 	authService := service.NewAuth(storage.Users, cfg.Auth)
-	documentsService := service.NewDocuments(extractor, storage.Documents)
+	documentsService := service.NewDocuments(extractor, storage.Documents, cfg.OpenAI.MaxDocumentChars)
 	embeddingsService := service.NewEmbeddings(chunker, embedder, storage.Documents)
 	collectionsService := service.NewCollections(vectorStorage.Collections, cfg.Qdrant.VectorSize)
-	questionService := service.NewQuestionContext(embedder, vectorStorage.Collections, storage.Documents, storage.Messages)
+	questionService := service.NewQuestionContext(embedder, vectorStorage.Collections, storage.Documents, storage.Messages, cfg.OpenAI.MaxQuestionChars)
 	messagesService := service.NewMessages(storage.Documents, storage.Messages)
 
 	server := api.NewServer(cfg, authService, documentsService, embeddingsService, collectionsService, questionService, messagesService)

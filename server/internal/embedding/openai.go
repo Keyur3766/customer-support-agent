@@ -15,17 +15,23 @@ import (
 // booting the application touches nothing OpenAI-related. The client is then
 // reused for every later call.
 type OpenAIEmbedder struct {
-	apiKey string
-	model  openai.EmbeddingModel
+	apiKey          string
+	model           openai.EmbeddingModel
+	pricing         Pricing
+	budget          *SpendBudget
+	maxOutputTokens int64
 
 	once   sync.Once
 	client openai.Client
 }
 
-func NewOpenAIEmbedder(apiKey, model string) *OpenAIEmbedder {
+func NewOpenAIEmbedder(apiKey, model string, pricing Pricing, budget *SpendBudget, maxOutputTokens int64) *OpenAIEmbedder {
 	return &OpenAIEmbedder{
-		apiKey: apiKey,
-		model:  openai.EmbeddingModel(model),
+		apiKey:          apiKey,
+		model:           openai.EmbeddingModel(model),
+		pricing:         pricing,
+		budget:          budget,
+		maxOutputTokens: maxOutputTokens,
 	}
 }
 
@@ -45,6 +51,10 @@ func (e *OpenAIEmbedder) EmbedBatch(ctx context.Context, texts []string) ([][]fl
 		return nil, errors.New("no texts to embed")
 	}
 
+	if err := e.budget.Reserve(); err != nil {
+		return nil, err
+	}
+
 	res, err := e.newClient().Embeddings.New(ctx, openai.EmbeddingNewParams{
 		Input: openai.EmbeddingNewParamsInputUnion{
 			OfArrayOfStrings: texts,
@@ -54,6 +64,8 @@ func (e *OpenAIEmbedder) EmbedBatch(ctx context.Context, texts []string) ([][]fl
 	if err != nil {
 		return nil, fmt.Errorf("create embeddings: %w", err)
 	}
+
+	e.budget.Record(float64(res.Usage.TotalTokens) / 1_000_000 * e.pricing.EmbeddingPerMTokUSD)
 
 	if len(res.Data) != len(texts) {
 		return nil, fmt.Errorf("expected %d embeddings, got %d", len(texts), len(res.Data))
@@ -78,9 +90,13 @@ Ground every answer in the provided context, but reason over it like someone who
 - Never invent facts, numbers, or names that aren't supported by the context.
 - Be direct and concise. Skip preambles like "Based on the context provided".`
 
+	if err := e.budget.Reserve(); err != nil {
+		return "", err
+	}
+
 	input := fmt.Sprintf("Context:\n%s\n\nQuestion:\n%s", relevantChunks, question)
 
-	response, err := e.client.Responses.New(
+	response, err := e.newClient().Responses.New(
 		ctx,
 		responses.ResponseNewParams{
 			Model:        "gpt-5.4-mini",
@@ -88,12 +104,21 @@ Ground every answer in the provided context, but reason over it like someone who
 			Input: responses.ResponseNewParamsInputUnion{
 				OfString: openai.String(input),
 			},
+			// Bounds the worst case cost of a single call — without this,
+			// nothing stops the model (including any hidden reasoning
+			// tokens) from generating an arbitrarily long, arbitrarily
+			// expensive response.
+			MaxOutputTokens: openai.Int(e.maxOutputTokens),
 		},
 	)
 
 	if err != nil {
 		return "", err
 	}
+
+	cost := float64(response.Usage.InputTokens)/1_000_000*e.pricing.LLMInputPerMTokUSD +
+		float64(response.Usage.OutputTokens)/1_000_000*e.pricing.LLMOutputPerMTokUSD
+	e.budget.Record(cost)
 
 	return response.OutputText(), nil
 }

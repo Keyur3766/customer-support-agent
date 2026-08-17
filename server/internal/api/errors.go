@@ -46,6 +46,8 @@ func (s *Server) handleServiceError(w http.ResponseWriter, r *http.Request, err 
 		writeJSONError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, service.ErrInvalidCredentials), errors.Is(err, service.ErrInvalidToken):
 		s.unauthorizedResponse(w, r, err.Error())
+	case errors.Is(err, service.ErrBudgetExceeded):
+		writeJSONError(w, http.StatusTooManyRequests, err.Error())
 	default:
 		s.internalServerError(w, r, err)
 	}

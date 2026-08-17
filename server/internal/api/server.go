@@ -54,12 +54,16 @@ func (s *Server) Routes() http.Handler {
 	// processing should be stopped.
 	r.Use(middleware.Timeout(60 * time.Second))
 
+	// Coarse per-IP backstop against generic abuse, applied to every route.
+	// The OpenAI-touching routes below layer tighter, per-user limits on top.
+	r.Use(s.globalRateLimiter())
+
 	r.Route("/v1", func(r chi.Router) {
 		r.Get("/healthCheck", s.healthCheckHandler)
 
 		r.Post("/signup", s.signupHandler)
 		r.Post("/login", s.loginHandler)
-		r.Post("/guest", s.guestHandler)
+		r.With(s.guestRateLimiter()).Post("/guest", s.guestHandler)
 		r.Group(func(r chi.Router) {
 			r.Use(s.AuthTokenMiddleware)
 
@@ -72,8 +76,8 @@ func (s *Server) Routes() http.Handler {
 				r.Get("/", s.listDocumentsHandler)
 
 				r.Route("/{documentID}", func(r chi.Router) {
-					r.Post("/embeddings", s.createEmbeddingsHandler)
-					r.Post("/ask", s.askQuestionHandler)
+					r.With(s.embeddingsRateLimiter()).Post("/embeddings", s.createEmbeddingsHandler)
+					r.With(s.askRateLimiter()).Post("/ask", s.askQuestionHandler)
 					r.Get("/messages", s.listMessagesHandler)
 				})
 			})

@@ -23,12 +23,16 @@ type extractorRegistry interface {
 // Documents handles upload and retrieval only. It has no embedder and no
 // chunker — nothing here ever calls OpenAI.
 type Documents struct {
-	extractor extractorRegistry
-	docs      store.Documents
+	extractor      extractorRegistry
+	docs           store.Documents
+	maxContentSize int
 }
 
-func NewDocuments(extractor extractorRegistry, docs store.Documents) *Documents {
-	return &Documents{extractor: extractor, docs: docs}
+// NewDocuments bounds accepted documents by extracted-text length, not file
+// size — a small file can still decompress or extract into a huge amount of
+// text, and content length is what ultimately drives embedding cost.
+func NewDocuments(extractor extractorRegistry, docs store.Documents, maxContentSize int) *Documents {
+	return &Documents{extractor: extractor, docs: docs, maxContentSize: maxContentSize}
 }
 
 func (s *Documents) Upload(ctx context.Context, userID int64, filename string, r io.ReaderAt, size int64) (*model.Document, error) {
@@ -44,6 +48,9 @@ func (s *Documents) Upload(ctx context.Context, userID int64, filename string, r
 
 	if strings.TrimSpace(content) == "" {
 		return nil, ErrEmptyDocument
+	}
+	if len(content) > s.maxContentSize {
+		return nil, fmt.Errorf("%w: extracted text is too long (max %d characters, got %d) — try a shorter document", ErrValidation, s.maxContentSize, len(content))
 	}
 
 	doc := &model.Document{

@@ -36,7 +36,7 @@ func (s *Embeddings) CreateForDocument(ctx context.Context, userID int64, docume
 
 	vectors, err := s.embedder.EmbedBatch(ctx, chunks)
 	if err != nil {
-		return nil, err
+		return nil, mapEmbeddingError(err)
 	}
 
 	out := make([]model.Chunk, len(chunks))
@@ -56,6 +56,16 @@ func (s *Embeddings) CreateForDocument(ctx context.Context, userID int64, docume
 func mapDocumentError(err error) error {
 	if errors.Is(err, store.ErrNotFound) {
 		return ErrDocumentNotFound
+	}
+
+	return err
+}
+
+// mapEmbeddingError translates the embedding package's error vocabulary into
+// this package's, same as mapDocumentError does for the store.
+func mapEmbeddingError(err error) error {
+	if errors.Is(err, embedding.ErrBudgetExceeded) {
+		return ErrBudgetExceeded
 	}
 
 	return err
