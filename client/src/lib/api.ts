@@ -11,6 +11,8 @@ export class ApiError extends Error {
   }
 }
 
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
+
 const TOKEN_KEY = 'csa_token'
 const IS_GUEST_KEY = 'csa_is_guest'
 
@@ -51,7 +53,7 @@ function authHeaders(): Record<string, string> {
 }
 
 export async function apiGet<T>(path: string): Promise<T> {
-  const res = await fetch(`/v1${path}`, {
+  const res = await fetch(`${API_BASE_URL}/v1${path}`, {
     headers: authHeaders(),
   })
 
@@ -59,7 +61,7 @@ export async function apiGet<T>(path: string): Promise<T> {
 }
 
 export async function apiPost<T>(path: string, payload: unknown): Promise<T> {
-  const res = await fetch(`/v1${path}`, {
+  const res = await fetch(`${API_BASE_URL}/v1${path}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -72,7 +74,7 @@ export async function apiPost<T>(path: string, payload: unknown): Promise<T> {
 }
 
 export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
-  const res = await fetch(`/v1${path}`, {
+  const res = await fetch(`${API_BASE_URL}/v1${path}`, {
     method: 'POST',
     headers: authHeaders(),
     body: form,
