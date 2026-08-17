@@ -38,6 +38,11 @@ export function ChatPage() {
       })
       .catch((err) => {
         console.error('Failed to load documents', err)
+        const message = err instanceof ApiError ? err.message : 'Something went wrong'
+        setMessages((msgs) => [
+          ...msgs,
+          { id: nextId(), role: 'assistant', content: `Couldn't load your documents: ${message}` },
+        ])
       })
   }, [])
 
@@ -60,6 +65,11 @@ export function ChatPage() {
       })
       .catch((err) => {
         console.error('Failed to load conversation', err)
+        const message = err instanceof ApiError ? err.message : 'Something went wrong'
+        setMessages((msgs) => [
+          ...msgs,
+          { id: nextId(), role: 'assistant', content: `Couldn't load conversation history: ${message}` },
+        ])
       })
   }, [selectedDocumentId])
 

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { apiPost, clearToken, getIsGuest, getToken, setIsGuest, setToken } from '../lib/api'
+import { apiPost, ApiError, clearToken, getIsGuest, getToken, setIsGuest, setToken } from '../lib/api'
 import type { LoginResponse, User } from '../types'
 
 interface AuthContextValue {
@@ -8,9 +8,11 @@ interface AuthContextValue {
   isAuthenticated: boolean
   isGuest: boolean
   initializing: boolean
+  initError: string | null
   login: (email: string, password: string) => Promise<void>
   signup: (name: string, email: string, password: string) => Promise<void>
   continueAsGuest: () => Promise<void>
+  retryGuestSession: () => void
   logout: () => Promise<void>
 }
 
@@ -20,6 +22,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setTokenState] = useState<string | null>(getToken())
   const [isGuest, setIsGuestState] = useState(getIsGuest())
   const [initializing, setInitializing] = useState(!getToken())
+  const [initError, setInitError] = useState<string | null>(null)
 
   const continueAsGuest = useCallback(async () => {
     const { token } = await apiPost<LoginResponse>('/guest', {})
@@ -29,6 +32,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsGuestState(true)
   }, [])
 
+  // Wraps continueAsGuest with error handling so callers that can't
+  // themselves await/catch (a useEffect on mount, a plain onClick) never
+  // produce an uncaught rejection — that would be silent and leave the
+  // visitor stuck on a blank, unauthenticated page with no explanation.
+  const attemptGuestSession = useCallback(() => {
+    setInitError(null)
+    return continueAsGuest()
+      .catch((err) => {
+        setInitError(err instanceof ApiError ? err.message : 'Could not start a session')
+      })
+      .finally(() => setInitializing(false))
+  }, [continueAsGuest])
+
   // No token yet (first visit, or a cleared session) — drop the visitor into
   // a guest session automatically so the chat page is always usable.
   useEffect(() => {
@@ -36,9 +52,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setInitializing(false)
       return
     }
-    continueAsGuest().finally(() => setInitializing(false))
+    attemptGuestSession()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  const retryGuestSession = useCallback(() => {
+    setInitializing(true)
+    attemptGuestSession()
+  }, [attemptGuestSession])
 
   const login = useCallback(async (email: string, password: string) => {
     const { token } = await apiPost<LoginResponse>('/login', { email, password })
@@ -54,12 +75,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [login])
 
   // Logging out of a real account drops back into a fresh guest session
-  // rather than stranding the visitor on a login wall.
+  // rather than stranding the visitor on a login wall. If the new guest
+  // session can't be created (e.g. rate limited), fall back to the same
+  // "no session" error screen the initial bootstrap uses instead of leaving
+  // the visitor logged out with no explanation.
   const logout = useCallback(async () => {
     clearToken()
     setTokenState(null)
     setIsGuestState(false)
-    await continueAsGuest()
+    try {
+      await continueAsGuest()
+    } catch (err) {
+      setInitError(err instanceof ApiError ? err.message : 'Could not start a session')
+    }
   }, [continueAsGuest])
 
   return (
@@ -69,9 +97,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAuthenticated: !!token,
         isGuest,
         initializing,
+        initError,
         login,
         signup,
         continueAsGuest,
+        retryGuestSession,
         logout,
       }}
     >
