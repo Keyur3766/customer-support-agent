@@ -2,6 +2,7 @@
 // guest session flow is reachable. Code kept (commented) rather than removed.
 // import type { ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
+import { Loader } from './components/Loader'
 import { useAuth } from './context/AuthContext'
 import { ChatPage } from './pages/ChatPage'
 // import { LoginPage } from './pages/LoginPage'
@@ -18,7 +19,14 @@ function App() {
   const { initializing, initError, isAuthenticated, retryGuestSession } = useAuth()
 
   if (initializing) {
-    return <div className="app-loading">Loading…</div>
+    return (
+      <div className="app-loading">
+        <Loader
+          message="Starting your session…"
+          slowMessage="Still starting up — our free-tier server is waking from sleep, which can take up to a minute. Thanks for your patience!"
+        />
+      </div>
+    )
   }
 
   // The guest-session bootstrap failed (most likely rate limited) and there's

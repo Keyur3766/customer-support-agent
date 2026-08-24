@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { useDelayedFlag } from '../../lib/useDelayedFlag'
 import type { ChatMessage } from '../../types'
 
 interface ChatWindowProps {
@@ -13,6 +14,7 @@ interface ChatWindowProps {
 export function ChatWindow({ messages, onSend, disabled, disabledHint, pending }: ChatWindowProps) {
   const [input, setInput] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
+  const showSlowHint = useDelayedFlag(pending, 4000)
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -44,9 +46,16 @@ export function ChatWindow({ messages, onSend, disabled, disabledHint, pending }
 
         {pending && (
           <div className="bubble bubble--assistant bubble--pending">
-            <span className="typing-dot" />
-            <span className="typing-dot" />
-            <span className="typing-dot" />
+            <div className="pending-dots">
+              <span className="typing-dot" />
+              <span className="typing-dot" />
+              <span className="typing-dot" />
+            </div>
+            {showSlowHint && (
+              <p className="pending-hint">
+                Still working — the server may be waking up from idle, this can take up to a minute.
+              </p>
+            )}
           </div>
         )}
 
