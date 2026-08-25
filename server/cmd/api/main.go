@@ -52,7 +52,13 @@ func main() {
 		LLMInputPerMTokUSD:  cfg.Budget.Pricing.LLMInputPerMTokUSD,
 		LLMOutputPerMTokUSD: cfg.Budget.Pricing.LLMOutputPerMTokUSD,
 	}
-	embedder := embedding.NewOpenAIEmbedder(cfg.OpenAI.APIKey, cfg.OpenAI.EmbeddingModel, pricing, spendBudget, cfg.Budget.MaxOutputTokens)
+	var embedder embedding.Embedder
+	switch cfg.LLMProvider {
+	case "gemini":
+		embedder = embedding.NewGeminiEmbedder(cfg.Gemini.APIKey, cfg.Gemini.EmbeddingModel, cfg.Gemini.LLMModel, cfg.Gemini.EmbeddingDimension, pricing, spendBudget, cfg.Budget.MaxOutputTokens)
+	default:
+		embedder = embedding.NewOpenAIEmbedder(cfg.OpenAI.APIKey, cfg.OpenAI.EmbeddingModel, pricing, spendBudget, cfg.Budget.MaxOutputTokens)
+	}
 	chunker := document.NewChunker(cfg.OpenAI.ChunkSize, cfg.OpenAI.ChunkOverlap)
 	extractor := document.NewExtractorRegistry()
 

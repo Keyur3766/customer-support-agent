@@ -11,14 +11,16 @@ import (
 )
 
 type Config struct {
-	Addr      string
-	DB        DB
-	Auth      Auth
-	OpenAI    OpenAI
-	Qdrant    Qdrant
-	RateLimit RateLimit
-	Budget    Budget
-	CORS      CORS
+	Addr        string
+	DB          DB
+	Auth        Auth
+	LLMProvider string
+	OpenAI      OpenAI
+	Gemini      Gemini
+	Qdrant      Qdrant
+	RateLimit   RateLimit
+	Budget      Budget
+	CORS        CORS
 }
 
 // CORS controls which browser origins may call this API cross-origin.
@@ -50,6 +52,24 @@ type OpenAI struct {
 	// the rate limits are.
 	MaxQuestionChars int
 	MaxDocumentChars int
+}
+
+// Gemini configures the Gemini alternative to OpenAI (see
+// internal/embedding.GeminiEmbedder). It's only read when LLMProvider is
+// "gemini" — Config.OpenAI stays the default so switching back is a single
+// env var change.
+type Gemini struct {
+	APIKey string
+	// EmbeddingModel and LLMModel are Gemini model IDs without the
+	// "models/" prefix, e.g. "gemini-embedding-001" and "gemini-2.5-flash".
+	EmbeddingModel string
+	LLMModel       string
+	// EmbeddingDimension truncates gemini-embedding-001's output (native
+	// 3072 dims) to this size via Gemini's outputDimensionality parameter.
+	// It must match Qdrant.VectorSize — this exists so Gemini can target a
+	// Qdrant collection originally sized for OpenAI (1536) without
+	// recreating it. 0 leaves the model's native dimension untouched.
+	EmbeddingDimension int64
 }
 
 // RateLimit holds every knob that caps how often — and how much — this
@@ -105,8 +125,11 @@ type Qdrant struct {
 	EndPoint string
 	Port     int
 	UseTLS   bool
-	// VectorSize must match the dimension of OpenAI.EmbeddingModel, otherwise
-	// Qdrant rejects every vector written to a collection created here.
+	// VectorSize must match the output dimension of whichever embedding
+	// model LLMProvider selects — OpenAI.EmbeddingModel, or
+	// Gemini.EmbeddingModel as truncated by Gemini.EmbeddingDimension —
+	// otherwise Qdrant rejects every vector written to a collection created
+	// here.
 	VectorSize uint64
 }
 
@@ -124,6 +147,7 @@ func Load() (Config, error) {
 			Exp:    env.GetDuration("JWT_EXP", time.Hour*24*3),
 			Issuer: env.GetString("JWT_ISS", "customer-support-agent"),
 		},
+		LLMProvider: env.GetString("LLM_PROVIDER", "openai"),
 		OpenAI: OpenAI{
 			APIKey:           env.GetString("OPEN_AI_KEY", ""),
 			EmbeddingModel:   env.GetString("OPEN_AI_EMBEDDING_MODEL", "text-embedding-3-small"),
@@ -131,6 +155,12 @@ func Load() (Config, error) {
 			ChunkOverlap:     env.GetInt("CHUNK_OVERLAP", 50),
 			MaxQuestionChars: env.GetInt("OPEN_AI_MAX_QUESTION_CHARS", 2000),
 			MaxDocumentChars: env.GetInt("OPEN_AI_MAX_DOCUMENT_CHARS", 200_000),
+		},
+		Gemini: Gemini{
+			APIKey:             env.GetString("GEMINI_API_KEY", ""),
+			EmbeddingModel:     env.GetString("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001"),
+			LLMModel:           env.GetString("GEMINI_LLM_MODEL", "gemini-2.5-flash"),
+			EmbeddingDimension: int64(env.GetInt("GEMINI_EMBEDDING_DIMENSION", 1536)),
 		},
 		Qdrant: Qdrant{
 			APIKey:     env.GetString("QDRANT_API_KEY", ""),
@@ -171,8 +201,17 @@ func (c Config) validate() error {
 	if c.Auth.Secret == "" {
 		return errors.New("JWT_SECRET is not set")
 	}
-	if c.OpenAI.APIKey == "" {
-		return errors.New("OPEN_AI_KEY is not set")
+	switch c.LLMProvider {
+	case "openai":
+		if c.OpenAI.APIKey == "" {
+			return errors.New("OPEN_AI_KEY is not set")
+		}
+	case "gemini":
+		if c.Gemini.APIKey == "" {
+			return errors.New("GEMINI_API_KEY is not set")
+		}
+	default:
+		return errors.New(`LLM_PROVIDER must be "openai" or "gemini"`)
 	}
 	if c.OpenAI.ChunkSize <= 0 {
 		return errors.New("CHUNK_SIZE must be greater than 0")

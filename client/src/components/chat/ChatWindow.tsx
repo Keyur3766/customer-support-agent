@@ -14,7 +14,7 @@ interface ChatWindowProps {
 export function ChatWindow({ messages, onSend, disabled, disabledHint, pending }: ChatWindowProps) {
   const [input, setInput] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
-  const showSlowHint = useDelayedFlag(pending, 4000)
+  const showSlowHint = useDelayedFlag(pending, 6000)
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
