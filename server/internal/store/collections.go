@@ -29,9 +29,16 @@ func (s *CollectionsStore) CreateCollection(ctx context.Context, collectionName 
 
 	err = s.client.CreateCollection(ctx, &qdrant.CreateCollection{
 		CollectionName: collectionName,
-		VectorsConfig: qdrant.NewVectorsConfig(&qdrant.VectorParams{
-			Size:     vectorSize,
-			Distance: qdrant.Distance_Cosine,
+		VectorsConfig: qdrant.NewVectorsConfigMap(map[string]*qdrant.VectorParams{
+			"dense": {
+				Size:     vectorSize,
+				Distance: qdrant.Distance_Cosine,
+			},
+		}),
+		SparseVectorsConfig: qdrant.NewSparseVectorsConfig(map[string]*qdrant.SparseVectorParams{
+			"bm25": {
+				Modifier: qdrant.Modifier_Idf.Enum(),
+			},
 		}),
 	})
 	if err != nil {
@@ -64,7 +71,15 @@ func (s *CollectionsStore) InsertVector(ctx context.Context, collectionName stri
 		points[i] = &qdrant.PointStruct{
 			Id: qdrant.NewIDUUID(chunk.ID),
 
-			Vectors: qdrant.NewVectorsDense(embedding),
+			Vectors: qdrant.NewVectorsMap(
+				map[string]*qdrant.Vector{
+					"dense": qdrant.NewVectorDense(embedding),
+					"bm25": qdrant.NewVectorDocument(&qdrant.Document{
+						Model: "qdrant/bm25",
+						Text:  chunk.Content,
+					}),
+				},
+			),
 
 			Payload: qdrant.NewValueMap(map[string]any{
 				"document_id": chunk.DocumentID,
@@ -102,8 +117,9 @@ func (s *CollectionsStore) PerformSemanticSearch(ctx context.Context, collection
 		Filter: &qdrant.Filter{
 			Must: []*qdrant.Condition{qdrant.NewMatch("document_id", documentID)},
 		},
-		Limit:       qdrant.PtrOf(uint64(2)),
+		Limit:       qdrant.PtrOf(uint64(3)),
 		WithPayload: qdrant.NewWithPayload(true),
+		Using:       qdrant.PtrOf("dense"),
 	})
 
 	if err != nil {
@@ -111,4 +127,28 @@ func (s *CollectionsStore) PerformSemanticSearch(ctx context.Context, collection
 	}
 
 	return scorePoints, nil
+}
+
+func (s *CollectionsStore) PerformBM25Search(ctx context.Context, collectionName string, question string, documentID string) ([]*qdrant.ScoredPoint, error) {
+	result, err := s.client.Query(context.Background(), &qdrant.QueryPoints{
+		CollectionName: collectionName,
+		Query: qdrant.NewQueryNearest(
+			qdrant.NewVectorInputDocument(&qdrant.Document{
+				Model: "qdrant/bm25",
+				Text:  question,
+			}),
+		),
+		Filter: &qdrant.Filter{
+			Must: []*qdrant.Condition{qdrant.NewMatch("document_id", documentID)},
+		},
+		Using:       qdrant.PtrOf("bm25"),
+		Limit:       qdrant.PtrOf(uint64(3)),
+		WithPayload: qdrant.NewWithPayload(true),
+	})
+
+	if err != nil {
+		return nil, err
+	}
+
+	return result, nil
 }

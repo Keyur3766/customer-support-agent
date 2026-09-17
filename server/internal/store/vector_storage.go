@@ -13,6 +13,8 @@ type Collections interface {
 	InsertVector(ctx context.Context, collectionName string, chunks []model.Chunk) error
 
 	PerformSemanticSearch(ctx context.Context, collectionName string, question []float64, documentID string) ([]*qdrant.ScoredPoint, error)
+
+	PerformBM25Search(ctx context.Context, collectionName string, question string, documentID string) ([]*qdrant.ScoredPoint, error)
 }
 
 // VectorStorage is the Qdrant counterpart to Storage. Vector search lives here;

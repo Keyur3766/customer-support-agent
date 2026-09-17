@@ -1,6 +1,8 @@
 package model
 
-import "time"
+import (
+	"time"
+)
 
 // Document is an uploaded file with its extracted text. Uploading persists it;
 // embedding it is a separate, later call.
@@ -32,4 +34,8 @@ type Chunk struct {
 type LLMAnswer struct {
 	Answer string `json:"answer"`
 	Source string `json:"source"`
+
+	// Bm25Result     []*qdrant.ScoredPoint
+	// SemanticResult []*qdrant.ScoredPoint
+	// FusedResult    []*qdrant.ScoredPoint
 }
