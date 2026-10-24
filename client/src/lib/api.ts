@@ -36,11 +36,21 @@ export function setIsGuest(isGuest: boolean) {
   localStorage.setItem(IS_GUEST_KEY, String(isGuest))
 }
 
+// Notified whenever a request comes back 401 (expired/invalid token) so the
+// app can clear stale state and drop into a fresh session — see AuthContext.
+type UnauthorizedHandler = () => void
+let onUnauthorized: UnauthorizedHandler | null = null
+
+export function setUnauthorizedHandler(handler: UnauthorizedHandler | null) {
+  onUnauthorized = handler
+}
+
 async function unwrap<T>(res: Response): Promise<T> {
   const body = await res.json().catch(() => null)
 
   if (!res.ok) {
     const message = body?.error ?? `request failed with status ${res.status}`
+    if (res.status === 401) onUnauthorized?.()
     throw new ApiError(res.status, message)
   }
 

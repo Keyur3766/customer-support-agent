@@ -3,6 +3,7 @@ import { Navbar } from '../components/Navbar'
 import { ChatWindow } from '../components/chat/ChatWindow'
 import { Sidebar } from '../components/chat/Sidebar'
 import type { DocumentEntry } from '../components/chat/types'
+import { useAuth } from '../context/AuthContext'
 import { apiGet, apiPost, apiUpload, ApiError } from '../lib/api'
 import type { ChatMessage, Chunk, Document, LLMAnswer, Message } from '../types'
 
@@ -13,6 +14,7 @@ function nextId(): string {
 }
 
 export function ChatPage() {
+  const { token } = useAuth()
   const [documents, setDocuments] = useState<DocumentEntry[]>([])
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -28,7 +30,17 @@ export function ChatPage() {
         ? 'Select a document to start asking questions'
         : 'Wait for the document to finish indexing'
 
+  // Keyed on the token so a session change — logging out, or an expired
+  // token silently recovering into a fresh guest session — clears out the
+  // previous session's documents and chat instead of leaving them on
+  // screen until the user manually refreshes.
   useEffect(() => {
+    setDocuments([])
+    setSelectedDocumentId(null)
+    setMessages([])
+
+    if (!token) return
+
     apiGet<Document[]>('/documents')
       .then((docs) => {
         setDocuments(docs.map((doc) => ({ ...doc, status: 'ready' })))
@@ -44,7 +56,7 @@ export function ChatPage() {
           { id: nextId(), role: 'assistant', content: `Couldn't load your documents: ${message}` },
         ])
       })
-  }, [])
+  }, [token])
 
   useEffect(() => {
     if (!selectedDocumentId) {
@@ -76,7 +88,6 @@ export function ChatPage() {
   async function handleUpload(file: File) {
     const placeholderId = nextId()
     setDocuments((docs) => [
-      ...docs,
       {
         id: placeholderId,
         user_id: 0,
@@ -84,6 +95,7 @@ export function ChatPage() {
         created_at: new Date().toISOString(),
         status: 'uploading',
       },
+      ...docs,
     ])
 
     try {

@@ -1,6 +1,15 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { apiPost, ApiError, clearToken, getIsGuest, getToken, setIsGuest, setToken } from '../lib/api'
+import {
+  apiPost,
+  ApiError,
+  clearToken,
+  getIsGuest,
+  getToken,
+  setIsGuest,
+  setToken,
+  setUnauthorizedHandler,
+} from '../lib/api'
 import type { LoginResponse, User } from '../types'
 
 interface AuthContextValue {
@@ -89,6 +98,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setInitError(err instanceof ApiError ? err.message : 'Could not start a session')
     }
   }, [continueAsGuest])
+
+  // Fires when any API call comes back 401 (an expired/invalid token) —
+  // drops the stale token and starts a fresh guest session so the app
+  // recovers in place instead of leaving old documents/chat state on
+  // screen until the user manually refreshes or starts a new session.
+  // The ref dedupes concurrent 401s (e.g. several in-flight requests
+  // expiring at once) so we don't kick off multiple guest sessions.
+  const recoveringFromExpiry = useRef(false)
+  const recoverExpiredSession = useCallback(() => {
+    if (recoveringFromExpiry.current) return
+    recoveringFromExpiry.current = true
+    clearToken()
+    setTokenState(null)
+    setIsGuestState(false)
+    continueAsGuest()
+      .catch((err) => {
+        setInitError(err instanceof ApiError ? err.message : 'Could not start a session')
+      })
+      .finally(() => {
+        recoveringFromExpiry.current = false
+      })
+  }, [continueAsGuest])
+
+  useEffect(() => {
+    setUnauthorizedHandler(recoverExpiredSession)
+    return () => setUnauthorizedHandler(null)
+  }, [recoverExpiredSession])
 
   return (
     <AuthContext.Provider

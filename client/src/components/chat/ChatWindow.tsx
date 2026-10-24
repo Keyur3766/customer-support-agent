@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { useDelayedFlag } from '../../lib/useDelayedFlag'
 import type { ChatMessage } from '../../types'
 
@@ -9,6 +9,16 @@ interface ChatWindowProps {
   disabled: boolean
   disabledHint: string
   pending: boolean
+}
+
+// Renders **bold** markers as <strong> instead of showing the literal asterisks.
+function renderWithBold(content: string): ReactNode[] {
+  return content.split(/(\*\*[^*]+\*\*)/g).map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return <strong key={i}>{part.slice(2, -2)}</strong>
+    }
+    return part
+  })
 }
 
 export function ChatWindow({ messages, onSend, disabled, disabledHint, pending }: ChatWindowProps) {
@@ -40,7 +50,7 @@ export function ChatWindow({ messages, onSend, disabled, disabledHint, pending }
 
         {messages.map((m) => (
           <div key={m.id} className={`bubble bubble--${m.role}`}>
-            <p>{m.content}</p>
+            <p>{renderWithBold(m.content)}</p>
           </div>
         ))}
 
